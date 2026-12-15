@@ -7,6 +7,12 @@ class Asmsh < Formula
   license "MIT"
   head "https://github.com/Olzhiro4ka/homebrew-asmsh.git", branch: "main"
 
+  bottle do
+    root_url "https://github.com/Olzhiro4ka/homebrew-asmsh/releases/download/v0.1.0"
+    sha256 cellar: :any, arm64_tahoe:   "89f5eca5d008fd103d438d7884dbe3642bb7fc2bc3600397a73c7f40e54df84a"
+    sha256 cellar: :any, arm64_sequoia: "aad48154124fd7e3ef1349dfce43949b2b14b8c5d83d20b91791031f8d1868bd"
+  end
+
   depends_on :macos
   depends_on arch: :arm64
   depends_on "numpy"
