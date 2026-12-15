@@ -1,0 +1,42 @@
+name: Build Homebrew bottle
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Formula/asmsh.rb
+      - .github/workflows/bottle.yml
+permissions:
+  contents: read
+jobs:
+  bottle:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and verify the tap formula
+        run: |
+          set -euxo pipefail
+          test "$(uname -m)" = arm64
+          tap=olzhiro4ka/asmsh
+          formula=$tap/asmsh
+          brew tap "$tap" "$GITHUB_WORKSPACE"
+          test "$(git -C "$(brew --repository "$tap")" rev-parse HEAD)" = "$GITHUB_SHA"
+          if brew command trust >/dev/null 2>&1; then brew trust --formula "$formula"; fi
+          brew install --build-bottle "$formula"
+          brew test "$formula"
+          brew bottle --json --no-rebuild --root-url="https://github.com/Olzhiro4ka/homebrew-asmsh/releases/download/v$(asmsh --version | cut -d' ' -f2)" "$formula"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: asmsh-${{ matrix.runner }}
+          path: |
+            *.bottle.tar.gz
+            *.bottle.json
+          if-no-files-found: error
