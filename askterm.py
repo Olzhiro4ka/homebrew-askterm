@@ -9,7 +9,7 @@ import unicodedata
 
 import engine
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 GIT = "/usr/bin/git"
 ACTIONS = {
     "status": ("git", "status", "--short", "--branch"),

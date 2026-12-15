@@ -2,7 +2,7 @@ class Askterm < Formula
   desc "Local Git and terminal assistant for Apple Silicon powered by llm.asm"
   homepage "https://github.com/Olzhiro4ka/homebrew-askterm"
   url "https://github.com/Olzhiro4ka/homebrew-askterm.git",
-      tag: "v0.1.1"
+      tag: "v0.1.2"
   license "MIT"
   head "https://github.com/Olzhiro4ka/homebrew-askterm.git", branch: "main"
 
