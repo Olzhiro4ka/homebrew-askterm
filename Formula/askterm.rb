@@ -2,9 +2,16 @@ class Askterm < Formula
   desc "Local Git and terminal assistant for Apple Silicon powered by llm.asm"
   homepage "https://github.com/Olzhiro4ka/homebrew-askterm"
   url "https://github.com/Olzhiro4ka/homebrew-askterm.git",
-      tag: "v0.1.2"
+      tag:      "v0.1.2",
+      revision: "a955ae92c209a57a265c2dd4e74d0c25b7d098b8"
   license "MIT"
   head "https://github.com/Olzhiro4ka/homebrew-askterm.git", branch: "main"
+
+  bottle do
+    root_url "https://github.com/Olzhiro4ka/homebrew-askterm/releases/download/v0.1.2"
+    sha256 cellar: :any, arm64_tahoe:   "8ec73652663a96de180043545dfafc6302758e64f2e2a94165c57c109f5bc226"
+    sha256 cellar: :any, arm64_sequoia: "94151e4bea88662c3de283e40a9d1fa448e35fdab39a9c394f327a07b03b7ae0"
+  end
 
   depends_on :macos
   depends_on arch: :arm64
