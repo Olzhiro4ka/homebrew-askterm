@@ -117,26 +117,6 @@ def respond(history, count):
     history.append(("assistant", "".join(parts)))
 
 
-def chat(count):
-    if not sys.stdin.isatty():
-        raise ValueError("Use ask for piped input")
-    print("Local session. /clear resets history, /exit quits.")
-    history = [("system", CHAT)]
-    while True:
-        prompt = input("> ").strip()
-        if prompt == "/exit":
-            return
-        if prompt == "/clear":
-            del history[1:]
-        elif prompt:
-            history.append(("user", prompt))
-            try:
-                respond(history, count)
-            except ValueError as exc:
-                history.pop()
-                print(safe(str(exc)), file=sys.stderr)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Local Git and shell assistant for Apple Silicon. Preview by default.",
@@ -153,6 +133,7 @@ Local Qwen3
   suggest-commit       draft a commit subject from the staged diff
   ask QUESTION         stream an answer, optionally with piped input
   chat                 offline chat, /clear or /exit
+  serve [PORT]         local chat API at 127.0.0.1 (default 8765)
   "your request"       suggest a command, preview only
 
 Examples
@@ -161,6 +142,9 @@ Examples
   git diff | asmsh ask "что изменилось?"
   asmsh "find the ten largest files in this folder"
 """)
+    parser.add_argument("--system", default=CHAT, help="system message for chat and ask")
+    parser.add_argument("--temperature", type=float, default=0, help="chat sampling, 0..2 (0 greedy)")
+    parser.add_argument("--seed", type=int, help="reproducible chat sampling")
     parser.add_argument("--version", action="version", version=f"asmsh {VERSION}")
     parser.add_argument("--run", action="store_true", help="confirm a built-in in a terminal")
     parser.add_argument("-n", type=int, default=128, help="maximum generated tokens (1..1024)")
@@ -172,6 +156,10 @@ Examples
     if not 1 <= opts.n <= 1024:
         parser.error("-n must be 1..1024")
     action, *rest = opts.words
+    if not 0 <= opts.temperature <= 2:
+        parser.error("--temperature must be in 0..2")
+    if action != "chat" and (opts.temperature or opts.seed is not None):
+        parser.error("--temperature and --seed apply to chat")
     args = plan(opts.words)
     if args is not None:
         return confirm(args, opts.run)
@@ -182,6 +170,15 @@ Examples
     if action == "setup":
         from setup_model import setup
         setup()
+    elif action == "serve":
+        from api import serve
+        try:
+            port = int(rest[0]) if rest else 8765
+        except ValueError:
+            parser.error("serve takes one port in 1..65535")
+        if len(rest) > 1 or not 1 <= port <= 65535:
+            parser.error("serve takes one port in 1..65535")
+        serve(port)
     elif action == "doctor":
         for label, item in (("Engine", engine.ENGINE), ("Model", engine.MODEL)):
             print(label, "ok" if item.is_file() else "missing", safe(str(item)))
@@ -195,7 +192,10 @@ Examples
                            diff[:4000].decode(errors="replace"), min(opts.n, 48))
         return confirm(["git", "commit", "-m", one_line(subject)], False)
     elif action == "chat":
-        chat(opts.n)
+        if not sys.stdin.isatty():
+            raise ValueError("Use ask for piped input")
+        from session import interactive
+        interactive(opts.system, opts.n, opts.temperature, opts.seed, safe)
     elif action == "ask":
         data = "" if sys.stdin.isatty() else sys.stdin.read(16385)
         if len(data) > 16384:
@@ -203,7 +203,7 @@ Examples
         prompt = (" ".join(rest) + "\n" + data).strip()
         if not prompt:
             raise ValueError("Provide a question or pipe some text")
-        respond([("system", CHAT), ("user", prompt)], opts.n)
+        respond([("system", opts.system), ("user", prompt)], opts.n)
     else:
         cmd = one_line(complete(SHELL, " ".join(opts.words), min(opts.n, 96)))
         print("Model suggestion (review before use)\n$ " + cmd)

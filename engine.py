@@ -98,7 +98,7 @@ class Tokenizer:
         return ids
 
 
-def generate(messages, count=128, *, require_eos=False):
+def generate(messages, count=128, *, require_eos=False, stats=None):
     if not MODEL.is_file():
         raise ValueError("No model. Run asmsh setup or set ASMSH_MODEL")
     if not ENGINE.is_file():
@@ -132,6 +132,8 @@ def generate(messages, count=128, *, require_eos=False):
                         raise ValueError("Incomplete engine output")
                 if process.wait():
                     raise ValueError("Inference failed")
+                if stats is not None:
+                    stats["finish_reason"] = "length" if emitted >= count else "stop"
                 if require_eos and emitted >= count:
                     raise ValueError("Model reached the token limit. Try a shorter request")
                 yield decoder.decode(b"", final=True)

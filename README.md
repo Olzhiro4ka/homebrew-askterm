@@ -60,10 +60,13 @@ characters). Treat generated commands as untrusted text. Always inspect
 them before pasting. A small model can misunderstand a request. Generated
 commands are preview-only, even with `--run`.
 
-Chat keeps the transcript in memory and recomputes context each turn.
-Use `/clear` to reset and `/exit` to leave. Input is limited to 8192
+Chat keeps up to 8192 tokens in a local in-memory key/value cache.
+The CLI reuses earlier turns without sending them to any service.
+Use `/clear` to restart at position zero and `/exit` to free the session.
+Use `asmsh chat --temperature 0.6 --seed 42` for top-40 sampling.
+Set a custom instruction with `--system "Answer in Russian"` for chat or ask. Input is limited to 8192
 tokens including the Qwen3 template. Generation defaults to 128 tokens.
-Change it with `-n 256`. Decoding is greedy. The built-in BPE encoder
+Change it with `-n 256`. Decoding defaults to greedy. The built-in BPE encoder
 uses whole-message merges like the default llm.asm CPU encoder.
 
 ## Engine and development
@@ -78,3 +81,16 @@ The launcher uses Python 3.14. NumPy is needed for model conversion.
 python3 -B -m unittest discover -s tests
 ASMSH_ENGINE=/path/to/asm-llm ASMSH_MODEL=/path/to/model.asmbin python3 asmsh.py ask "Hello"
 ```
+
+## Local API
+
+`asmsh serve` listens only at `http://127.0.0.1:8765/v1`. Copy the
+generated session key into your client as its API key, or set
+`ASMSH_API_KEY` to a private random value of at least 16 characters.
+Use model name `asmsh`, temperature 0, and text messages. The server
+accepts one request at a time. Stop with Ctrl-C.
+
+The supported OpenAI-style subset includes `GET /v1/models` and
+`POST /v1/chat/completions`, Bearer authentication, optional SSE streaming,
+and up to 1024 generated tokens. Clients supply their own conversation
+history. No tools, function calls or shell execution are available via HTTP.
