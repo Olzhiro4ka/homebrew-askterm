@@ -1,0 +1,54 @@
+--- a/01-qwen3-inference/arm64/Makefile.macos
++++ b/01-qwen3-inference/arm64/Makefile.macos
+@@ -13,3 +13,22 @@
+ OBJECTS := main syscalls transformer attention math matmul
++ifeq ($(Q4),1)
++ifeq ($(PREFILL),1)
++$(error The Q4_0 row layout requires single-token projections)
++endif
++OUT := $(OUT)/q4
++FLAGS += -Wa,-defsym,Q4=1
++OBJECTS += q4
++endif
++ifeq ($(PREFILL),1)
++OUT := $(OUT)/prefill
++FLAGS += -Wa,-defsym,PREFILL=1
++OBJECTS += prefill
++endif
+ .PHONY: all smoke
++ifeq ($(TEXT),1)
++OUT := $(OUT)/text
++FLAGS += -Wa,-defsym,TEXT=1
++OBJECTS += text
++endif
++
+ all: $(OUT)/asm-llm
+--- a/01-qwen3-inference/arm64/prefill.S
++++ b/01-qwen3-inference/arm64/prefill.S
+@@ -1,2 +1,2 @@
+-/* Four-position Q8_0 prefill for Linux. Reuse the scalar-token kernels:
++/* Four-position Q8_0 prefill. Reuse the scalar-token kernels:
+  * a small tile of weight rows stays hot across adjacent prompt positions.
+@@ -42,4 +42,9 @@
+     stp     x29, x30, [sp, #80]
++    .ifdef DARWIN
++    adrp    x19, g_ctx@PAGE
++    add     x19, x19, g_ctx@PAGEOFF
++    .else
+     adrp    x19, g_ctx
+     add     x19, x19, :lo12:g_ctx
++    .endif
+     mov     x20, x0
+@@ -63,2 +68,4 @@
+-    /* Target about 32 KiB of weights, or the full range for decode. */
++    /* Target about 32 KiB of weights, or the full range for decode.
++     * model_check bounds K at MODEL_MAX_K (16384), so the quotient
++     * is at least two and .Lrows always advances. */
+     mov     x28, #32768
+--- a/01-qwen3-inference/arm64/transformer.S
++++ b/01-qwen3-inference/arm64/transformer.S
+@@ -870 +870,3 @@
+-.tf_embed_done:
++    .ifdef Q4
++.tf_embed_done:
++    .endif

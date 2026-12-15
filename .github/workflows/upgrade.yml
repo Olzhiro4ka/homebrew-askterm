@@ -1,0 +1,46 @@
+name: Verify Homebrew release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Formula/askterm.rb
+      - .github/workflows/upgrade.yml
+      - scripts/check_upgrade.py
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            bottle: arm64_sequoia
+          - runner: macos-26
+            bottle: arm64_tahoe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the published bottle and upgrade from the previous release
+        run: |
+          set -euo pipefail
+          # A new source pin precedes publication of its bottles.
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && ! grep -q '^[[:space:]]*bottle do' Formula/askterm.rb; then
+            echo "::notice::Waiting for the release bottle hashes"
+            exit 0
+          fi
+          test "$(uname -m)" = arm64
+          tap=olzhiro4ka/askterm
+          brew tap "$tap" "$GITHUB_WORKSPACE"
+          test "$(git -C "$(brew --repository "$tap")" rev-parse HEAD)" = "$GITHUB_SHA"
+          if brew command trust >/dev/null 2>&1; then brew trust --formula "$tap/askterm"; fi
+          python3 -B scripts/check_upgrade.py "${{ matrix.bottle }}"
