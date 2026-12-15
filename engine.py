@@ -8,9 +8,9 @@ import struct
 import subprocess
 
 ROOT = Path(__file__).resolve().parent
-ENGINE = Path(os.getenv("ASMSH_ENGINE", ROOT / "asm-llm")).expanduser().resolve()
-DATA = Path.home() / "Library/Application Support/asmsh"
-MODEL = Path(os.getenv("ASMSH_MODEL", DATA / "Qwen3-0.6B.asmbin")).expanduser().resolve()
+ENGINE = Path(os.getenv("ASKTERM_ENGINE", ROOT / "asm-llm")).expanduser().resolve()
+DATA = Path.home() / "Library/Application Support/AskTerm"
+MODEL = Path(os.getenv("ASKTERM_MODEL", DATA / "Qwen3-0.6B.asmbin")).expanduser().resolve()
 ROLES = {"system": 8948, "user": 872, "assistant": 77091}
 
 
@@ -100,9 +100,9 @@ class Tokenizer:
 
 def generate(messages, count=128, *, require_eos=False, stats=None):
     if not MODEL.is_file():
-        raise ValueError("No model. Run asmsh setup or set ASMSH_MODEL")
+        raise ValueError("No model. Run askterm setup or set ASKTERM_MODEL")
     if not ENGINE.is_file():
-        raise ValueError("Missing asm-llm engine. Reinstall asmsh or set ASMSH_ENGINE")
+        raise ValueError("Missing asm-llm engine. Reinstall askterm or set ASKTERM_ENGINE")
     with MODEL.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         tok = Tokenizer(data)
         ids = tok.prompt(messages, count)

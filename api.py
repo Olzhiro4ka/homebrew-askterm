@@ -12,7 +12,7 @@ import engine
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "asmsh"
+    server_version = "AskTerm"
     sys_version = ""
     timeout = 30
 
@@ -43,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/models":
             return self.send_json(404, {"error": {"message": "Unknown endpoint"}})
         self.send_json(200, {"object": "list", "data": [
-            {"id": "asmsh", "object": "model", "owned_by": "local"}
+            {"id": "askterm", "object": "model", "owned_by": "local"}
         ]})
 
     def do_POST(self):
@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 131072:
                 return self.send_json(413, {"error": {"message": "Invalid request size"}})
             body = json.loads(self.rfile.read(size))
-            if not isinstance(body, dict) or body.get("model", "asmsh") != "asmsh":
+            if not isinstance(body, dict) or body.get("model", "askterm") != "askterm":
                 raise ValueError
             messages = body["messages"]
             count = body.get("max_tokens", 128)
@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
                 history.append((role, text))
         except (ValueError, KeyError, TypeError, RecursionError):
             return self.send_json(400, {"error": {"message": "Invalid chat request. Use text messages and temperature 0"}})
-        meta = {"id": "chatcmpl-" + uuid.uuid4().hex, "created": int(time.time()), "model": "asmsh"}
+        meta = {"id": "chatcmpl-" + uuid.uuid4().hex, "created": int(time.time()), "model": "askterm"}
         stats = {}
         started = False
         try:
@@ -119,13 +119,13 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve(port):
     if not engine.MODEL.is_file():
-        raise ValueError("Run asmsh setup before starting the server")
-    token = os.environ.get("ASMSH_API_KEY") or secrets.token_urlsafe(24)
+        raise ValueError("Run askterm setup before starting the server")
+    token = os.environ.get("ASKTERM_API_KEY") or secrets.token_urlsafe(24)
     if not token.isascii() or not token.isprintable() or len(token) < 16:
-        raise ValueError("ASMSH_API_KEY requires at least 16 printable ASCII characters")
+        raise ValueError("ASKTERM_API_KEY requires at least 16 printable ASCII characters")
     with HTTPServer(("127.0.0.1", port), Handler) as server:
         server.token = token
         print(f"Serving http://127.0.0.1:{server.server_port}/v1", flush=True)
-        if not os.environ.get("ASMSH_API_KEY"):
+        if not os.environ.get("ASKTERM_API_KEY"):
             print(f"Session key: {token}", flush=True)
         server.serve_forever()

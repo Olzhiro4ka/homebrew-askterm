@@ -21,16 +21,16 @@ def sample(scores, temperature, rng):
 
 
 def library():
-    lib = c.CDLL(str(engine.ROOT / "libasmsh.dylib"))
+    lib = c.CDLL(str(engine.ROOT / "libaskterm.dylib"))
     vector = c.POINTER(c.c_float)
-    lib.asmsh_open.argtypes = [c.c_char_p, c.c_uint64]
-    lib.asmsh_open.restype = c.c_int64
-    lib.asmsh_close.argtypes = []
-    lib.asmsh_close.restype = None
-    lib.asmsh_step.argtypes = [c.c_uint64] * 3
-    lib.asmsh_step.restype = vector
-    lib.asmsh_argmax.argtypes = [vector, c.c_uint64]
-    lib.asmsh_argmax.restype = c.c_uint64
+    lib.askterm_open.argtypes = [c.c_char_p, c.c_uint64]
+    lib.askterm_open.restype = c.c_int64
+    lib.askterm_close.argtypes = []
+    lib.askterm_close.restype = None
+    lib.askterm_step.argtypes = [c.c_uint64] * 3
+    lib.askterm_step.restype = vector
+    lib.askterm_argmax.argtypes = [vector, c.c_uint64]
+    lib.askterm_argmax.restype = c.c_uint64
     return lib
 
 
@@ -60,7 +60,7 @@ class Chat:
             nonlocal pos
             if token >= self.tok.vocab or pos >= self.limit:
                 raise ValueError("Invalid token or context position")
-            result = self.lib.asmsh_step(token, pos, int(predict))
+            result = self.lib.askterm_step(token, pos, int(predict))
             pos += 1
             return result
 
@@ -71,7 +71,7 @@ class Chat:
             if self.temperature:
                 token = sample(logits[:self.tok.vocab], self.temperature, self.rng)
             else:
-                token = self.lib.asmsh_argmax(logits, self.tok.vocab)
+                token = self.lib.askterm_argmax(logits, self.tok.vocab)
             if token in self.eos:
                 break
             yield decoder.decode(self.tok.piece(token))
@@ -84,11 +84,11 @@ class Chat:
 
 def interactive(system, count, temperature, seed, display):
     if not engine.MODEL.is_file():
-        raise ValueError("Run asmsh setup before using chat")
+        raise ValueError("Run askterm setup before using chat")
     lib = library()
     with engine.MODEL.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         chat = Chat(data, lib, system, temperature, seed)
-        if not chat.limit or lib.asmsh_open(os.fsencode(engine.MODEL), chat.limit):
+        if not chat.limit or lib.askterm_open(os.fsencode(engine.MODEL), chat.limit):
             raise ValueError("Model rejected by llm.asm")
         try:
             print("Local session. /clear resets history, /exit quits.")
@@ -110,4 +110,4 @@ def interactive(system, count, temperature, seed, display):
                     except ValueError as exc:
                         print(display(str(exc)))
         finally:
-            lib.asmsh_close()
+            lib.askterm_close()

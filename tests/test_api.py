@@ -38,6 +38,18 @@ class LocalAPI(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_model_name(self):
+        conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            conn.request("GET", "/v1/models", headers={"Authorization": "Bearer test-token"})
+            res = conn.getresponse()
+            self.assertEqual(res.status, 200)
+            self.assertEqual(json.load(res)["data"][0]["id"], "askterm")
+        finally:
+            conn.close()
+        self.body["model"] = "unknown"
+        self.assertEqual(self.post()[0], 400)
+
     def test_auth_and_limits(self):
         self.assertEqual(self.post("wrong")[0], 401)
         self.body["max_tokens"] = 5000
@@ -48,8 +60,10 @@ class LocalAPI(unittest.TestCase):
 
     @patch("api.engine.generate", generate)
     def test_chat(self):
+        self.body["model"] = "askterm"
         status, data = self.post()
         self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["model"], "askterm")
         self.assertEqual(json.loads(data)["choices"][0]["message"]["content"], "Привет")
         self.body["stream"] = True
         status, data = self.post()

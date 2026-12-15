@@ -2,16 +2,16 @@
  * Public entry points preserve Darwin's frame pointer and vector ABI. */
     .include "constants.inc"
     .text
-    .globl _asmsh_open, _asmsh_close, _asmsh_step, _asmsh_argmax
-_asmsh_open:
+    .globl _askterm_open, _askterm_close, _askterm_step, _askterm_argmax
+_askterm_open:
     b       model_init
-_asmsh_close:
+_askterm_close:
     b       model_free
-_asmsh_argmax:
+_askterm_argmax:
     b       argmax_f32
 
 /* x0=token, x1=position, x2=want logits. Return borrowed float* in x0. */
-_asmsh_step:
+_askterm_step:
     stp     x29, x30, [sp, #-16]!
     mov     x29, sp
     bl      transformer_forward

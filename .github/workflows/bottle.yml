@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - Formula/asmsh.rb
+      - Formula/askterm.rb
       - .github/workflows/bottle.yml
 permissions:
   contents: read
@@ -25,17 +25,17 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(uname -m)" = arm64
-          tap=olzhiro4ka/asmsh
-          formula=$tap/asmsh
+          tap=olzhiro4ka/askterm
+          formula=$tap/askterm
           brew tap "$tap" "$GITHUB_WORKSPACE"
           test "$(git -C "$(brew --repository "$tap")" rev-parse HEAD)" = "$GITHUB_SHA"
           if brew command trust >/dev/null 2>&1; then brew trust --formula "$formula"; fi
           brew install --build-bottle "$formula"
           brew test "$formula"
-          brew bottle --json --no-rebuild --root-url="https://github.com/Olzhiro4ka/homebrew-asmsh/releases/download/v$(asmsh --version | cut -d' ' -f2)" "$formula"
+          brew bottle --json --no-rebuild --root-url="https://github.com/Olzhiro4ka/homebrew-askterm/releases/download/v$(askterm --version | cut -d' ' -f2)" "$formula"
       - uses: actions/upload-artifact@v6
         with:
-          name: asmsh-${{ matrix.runner }}
+          name: askterm-${{ matrix.runner }}
           path: |
             *.bottle.tar.gz
             *.bottle.json

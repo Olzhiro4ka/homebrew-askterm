@@ -23,13 +23,13 @@ class SessionTest(unittest.TestCase):
         tok.prompt.return_value = [1, 2]
         tok.piece.return_value = b"hi"
         lib = Mock()
-        lib.asmsh_argmax.side_effect = [3, 0, 3, 0, 3]
+        lib.askterm_argmax.side_effect = [3, 0, 3, 0, 3]
         chat = session.Chat(bytes(128), lib, "system", 0, None)
         self.assertEqual("".join(chat.turn("first", 8)), "hi")
         self.assertEqual(chat.position, 5)
         self.assertEqual("".join(chat.turn("second", 8)), "hi")
         self.assertEqual(chat.position, 10)
-        self.assertEqual([x.args[1] for x in lib.asmsh_step.call_args_list], list(range(10)))
+        self.assertEqual([x.args[1] for x in lib.askterm_step.call_args_list], list(range(10)))
         with self.assertRaises(ValueError):
             list(chat.turn("overflow", 60))
         partial = chat.turn("cancel", 8)

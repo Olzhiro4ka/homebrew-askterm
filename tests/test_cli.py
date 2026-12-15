@@ -1,40 +1,46 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import asmsh
+import askterm
 import engine
 import setup_model
 
 
 class Plans(unittest.TestCase):
+    def test_brand(self):
+        result = subprocess.run([sys.executable, str(Path(askterm.__file__)), "--version"],
+                                check=True, capture_output=True, text=True)
+        self.assertEqual(result.stdout.strip(), f"askterm {askterm.VERSION}")
+
     def test_russian(self):
-        self.assertEqual(asmsh.plan(["покажи текущую ветку"]), ["git", "branch", "--show-current"])
-        self.assertEqual(asmsh.plan(["создай ветку feat/shell"]), ["git", "switch", "-c", "feat/shell"])
-        self.assertEqual(asmsh.plan(["switch to main"]), ["git", "switch", "--no-guess", "main"])
-        self.assertEqual(asmsh.plan(["switch", "main"]), ["git", "switch", "--no-guess", "main"])
+        self.assertEqual(askterm.plan(["покажи текущую ветку"]), ["git", "branch", "--show-current"])
+        self.assertEqual(askterm.plan(["создай ветку feat/shell"]), ["git", "switch", "-c", "feat/shell"])
+        self.assertEqual(askterm.plan(["switch to main"]), ["git", "switch", "--no-guess", "main"])
+        self.assertEqual(askterm.plan(["switch", "main"]), ["git", "switch", "--no-guess", "main"])
 
     def test_arguments(self):
         for arg in ("--force", "HEAD", "foo..bar", "a\nb", "a b", "\x1b[0m", "a\u202eb"):
             with self.assertRaises((ValueError, subprocess.CalledProcessError)):
-                asmsh.plan(["switch", arg])
-        self.assertEqual(asmsh.plan(["commit", "fix $(echo hi)"])[-1], "fix $(echo hi)")
-        self.assertNotIn("\x1b", asmsh.safe("text\x1b[2J"))
-        self.assertNotIn("\r", asmsh.safe("x\ry"))
+                askterm.plan(["switch", arg])
+        self.assertEqual(askterm.plan(["commit", "fix $(echo hi)"])[-1], "fix $(echo hi)")
+        self.assertNotIn("\x1b", askterm.safe("text\x1b[2J"))
+        self.assertNotIn("\r", askterm.safe("x\ry"))
 
     def test_execution_is_explicit(self):
         with patch("subprocess.run") as run:
-            self.assertEqual(asmsh.main(["status"]), 0)
+            self.assertEqual(askterm.main(["status"]), 0)
             with self.assertRaises(ValueError):
-                asmsh.main(["--run", "arbitrary command"])
+                askterm.main(["--run", "arbitrary command"])
             with patch("sys.stdin.isatty", return_value=False), self.assertRaises(ValueError):
-                asmsh.main(["--run", "status"])
+                askterm.main(["--run", "status"])
             with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
                 with patch("builtins.input", return_value=""):
-                    self.assertEqual(asmsh.main(["--run", "status"]), 1)
+                    self.assertEqual(askterm.main(["--run", "status"]), 1)
             run.assert_not_called()
 
     def test_git_in_temporary_repository(self):
@@ -49,21 +55,21 @@ class Plans(unittest.TestCase):
                 Path("sample").write_text("data")
                 subprocess.run(["git", "add", "sample"], check=True)
                 with patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True), patch("builtins.input", return_value="y"):
-                    self.assertEqual(asmsh.main(["--run", "commit", "init $(touch marker)"]), 0)
+                    self.assertEqual(askterm.main(["--run", "commit", "init $(touch marker)"]), 0)
                     self.assertFalse(Path("marker").exists())
-                    self.assertEqual(asmsh.main(["--run", "new", "feat/test"]), 0)
-                    self.assertEqual(asmsh.git("branch", "--show-current").strip(), b"feat/test")
-                    self.assertEqual(asmsh.main(["--run", "switch", "main"]), 0)
+                    self.assertEqual(askterm.main(["--run", "new", "feat/test"]), 0)
+                    self.assertEqual(askterm.git("branch", "--show-current").strip(), b"feat/test")
+                    self.assertEqual(askterm.main(["--run", "switch", "main"]), 0)
             finally:
                 os.chdir(old)
 
     def test_model_never_runs_commands(self):
         with patch("engine.generate", return_value=["touch marker"]), patch("subprocess.run") as run:
-            self.assertEqual(asmsh.main(["create a marker"]), 0)
+            self.assertEqual(askterm.main(["create a marker"]), 0)
             run.assert_not_called()
         for bad in ["echo ok\nwhoami", "ls\rhidden", "\x1b[2J", ""]:
             with self.assertRaises(ValueError):
-                asmsh.one_line(bad)
+                askterm.one_line(bad)
 
     def test_corrupt_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp:

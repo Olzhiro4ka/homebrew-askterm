@@ -9,7 +9,7 @@ import unicodedata
 
 import engine
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 GIT = "/usr/bin/git"
 ACTIONS = {
     "status": ("git", "status", "--short", "--branch"),
@@ -119,7 +119,8 @@ def respond(history, count):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Local Git and shell assistant for Apple Silicon. Preview by default.",
+        prog="askterm",
+        description="AskTerm — local Git and shell assistant for Apple Silicon. Preview by default.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Built-ins (optional --run with interactive confirmation)
   status, current, branches, log, diff, staged, files, disk, pwd
@@ -137,15 +138,15 @@ Local Qwen3
   "your request"       suggest a command, preview only
 
 Examples
-  asmsh "покажи ветки" --run
-  asmsh new feature/search --run
-  git diff | asmsh ask "что изменилось?"
-  asmsh "find the ten largest files in this folder"
+  askterm "покажи ветки" --run
+  askterm new feature/search --run
+  git diff | askterm ask "что изменилось?"
+  askterm "find the ten largest files in this folder"
 """)
     parser.add_argument("--system", default=CHAT, help="system message for chat and ask")
     parser.add_argument("--temperature", type=float, default=0, help="chat sampling, 0..2 (0 greedy)")
     parser.add_argument("--seed", type=int, help="reproducible chat sampling")
-    parser.add_argument("--version", action="version", version=f"asmsh {VERSION}")
+    parser.add_argument("--version", action="version", version=f"askterm {VERSION}")
     parser.add_argument("--run", action="store_true", help="confirm a built-in in a terminal")
     parser.add_argument("-n", type=int, default=128, help="maximum generated tokens (1..1024)")
     parser.add_argument("words", nargs="*", metavar="REQUEST")
@@ -217,6 +218,6 @@ if __name__ == "__main__":
         sys.exit(130)
     except subprocess.CalledProcessError as exc:
         detail = exc.stderr.decode(errors="replace") if exc.stderr else "command failed"
-        sys.exit("asmsh: " + safe(detail.strip()))
+        sys.exit("askterm: " + safe(detail.strip()))
     except (ValueError, OSError, OverflowError) as exc:
-        sys.exit("asmsh: " + safe(str(exc)))
+        sys.exit("askterm: " + safe(str(exc)))
