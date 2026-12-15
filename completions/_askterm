@@ -1,0 +1,48 @@
+#compdef askterm
+
+local context state state_descr line
+typeset -A opt_args
+local -a actions models
+actions=(
+  'context:summarize local changes' 'status:show Git status' 'port:list TCP listeners on a port'
+  'current:show the current branch' 'branches:list branches' 'log:list recent commits'
+  'diff:show unstaged changes' 'staged:show staged changes'
+  'new:create a branch' 'switch:switch branches' 'commit:commit staged files'
+  'files:list files' 'disk:check disk space' 'pwd:print the current directory'
+  'find:find files by name' 'largest:rank files by size' 'tail:show the last lines of a file'
+  'diagnose:explain an error from stdin' 'suggest-commit:draft a commit subject'
+  'models:manage local models' 'setup:install the default model' 'doctor:check installation'
+  'chat:start a local chat' 'ask:ask a question' 'serve:start the local API'
+)
+models=(0.6B 1.7B 4B 0.6B-q4 1.7B-q4 4B-q4)
+
+_arguments \
+  '(-h --help)'{-h,--help}'[show help]' '--version[show version]' \
+  '(--preview --yolo -y --yes)--run[require an interactive built-in action]' \
+  '(--run --yolo -y --yes)--preview[show the command without running it]' \
+  '(--run --preview --yolo -y --yes)'{-y,--yolo,--yes}'[skip confirmation even for model commands]' \
+  '--json[print context as JSON]' \
+  '--system[set system message]:message:' '--temperature[set chat temperature]:temperature:' \
+  '--seed[set chat seed]:seed:' '-n[limit generated tokens]:tokens:' \
+  '1:command:->command' '*:argument:->args' && return
+
+case $state in
+  command) _describe command actions ;;
+  args)
+    case $line[1] in
+      tail) _files ;;
+      largest|find)
+        if [[ $words[CURRENT-1] == in ]]; then
+          _files -/
+        elif [[ $line[1] == largest || $words[CURRENT-1] != find ]]; then
+          _values 'search folder' in
+        else
+          _message 'file name pattern'
+        fi ;;
+      models)
+        case $words[CURRENT-1] in
+          models) _values 'model action' list install use ;;
+          install|use) _describe model models ;;
+        esac ;;
+    esac ;;
+esac

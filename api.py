@@ -5,6 +5,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 import secrets
+import select
+import socket
 import time
 import uuid
 
@@ -37,6 +39,17 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def disconnected(self):
+        # Check for EOF during prefill and non-streaming requests, when no
+        # response writes are available to detect a disconnected client.
+        try:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready) and not self.connection.recv(1, socket.MSG_PEEK)
+        except (BlockingIOError, InterruptedError):
+            return False
+        except OSError:
+            return True
+
     def do_GET(self):
         if not self.authorized():
             return
@@ -57,7 +70,10 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 131072:
                 return self.send_json(413, {"error": {"message": "Invalid request size"}})
-            body = json.loads(self.rfile.read(size))
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise ValueError
+            body = json.loads(raw)
             if not isinstance(body, dict) or body.get("model", "askterm") != "askterm":
                 raise ValueError
             messages = body["messages"]
@@ -78,13 +94,15 @@ class Handler(BaseHTTPRequestHandler):
                 text = item["content"]
                 text.encode("utf-8")
                 history.append((role, text))
+        except (ConnectionError, TimeoutError):
+            return
         except (ValueError, KeyError, TypeError, RecursionError):
             return self.send_json(400, {"error": {"message": "Invalid chat request. Use text messages and temperature 0"}})
         meta = {"id": "chatcmpl-" + uuid.uuid4().hex, "created": int(time.time()), "model": "askterm"}
         stats = {}
         started = False
         try:
-            with closing(engine.generate(history, count, stats=stats)) as pieces:
+            with closing(engine.generate(history, count, stats=stats, cancelled=self.disconnected)) as pieces:
                 if not stream:
                     text = "".join(pieces)
                     return self.send_json(200, {**meta, "object": "chat.completion", "choices": [{
@@ -110,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                         chunk({"content": piece})
                 chunk({}, stats["finish_reason"])
                 self.wfile.write(b"data: [DONE]\n\n")
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (ConnectionError, TimeoutError):
             return
         except (OSError, ValueError):
             if not started:
@@ -118,7 +136,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(port):
-    if not engine.MODEL.is_file():
+    if not engine.model_path().is_file():
         raise ValueError("Run askterm setup before starting the server")
     token = os.environ.get("ASKTERM_API_KEY") or secrets.token_urlsafe(24)
     if not token.isascii() or not token.isprintable() or len(token) < 16:
